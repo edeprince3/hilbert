@@ -1,0 +1,61 @@
+# PYTHONPATH must include directory above plugin directory.
+#     Define either externally or here, then import plugin.
+sys.path.insert(0, '../../..')
+import hilbert 
+
+molecule mol1 {
+0 1
+O        0.000000000000     0.000000000000     0.000000000000
+H        0.756950000000     0.000000000000     0.585880000000
+H       -0.756950000000     0.000000000000     0.585880000000
+no_reorient
+nocom
+symmetry c1
+}
+
+activate(mol1)
+
+set {
+  basis              cc-pvdz
+  scf_type           cd
+  reference          uhf
+  e_convergence      1e-12
+  d_convergence      1e-12 
+  cholesky_tolerance 1e-12
+} 
+
+# frequency
+w = 0.5
+
+# lambda: 0.05
+# coupling g = 0.05 / sqrt(2*w)
+# divide by sqrt(3) because we will direct the cavity in xyz
+g = 1.0/np.sqrt(3.0) * 0.05 / np.sqrt(2.0 * w)
+
+set hilbert {
+  cavity_frequency         $w
+  cavity_coupling_strength [$g, $g, $g]
+
+  qed_cc_include_u0 true
+  qed_cc_include_u1 true
+  qed_cc_include_u2 true
+
+  maxiter       500
+  r_convergence 1e-12
+  e_convergence 1e-12
+
+  use_quadrupole_integrals false # use squared dipole in DSE
+}
+
+print('')
+print('    ==> SQUARED-DIPOLE DSE OEI <==')
+print('')
+
+en  = energy('qed-scf') 
+ref = -76.022787370760 # from eT
+compare_values(ref, en, 10, "QED-HF total energy versus eT using squared-dipole in DSE (xyz-pol)") # TEST
+
+
+en  = energy('qed-ccsd') 
+ref = -76.237576139881 # from eT
+compare_values(ref, en, 10, "QED-CCSD-21 total energy versus eT using squared-dipole in DSE (xyz-pol)") # TEST

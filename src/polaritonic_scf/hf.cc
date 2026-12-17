@@ -206,13 +206,32 @@ void PolaritonicHF::initialize_cavity() {
 
     // quadrupole integrals
     if ( options_.get_bool("USE_QUADRUPOLE_INTEGRALS") ) {
+        outfile->Printf("\n");
+        outfile->Printf("    Using quadrupole integrals for DSE");
+        outfile->Printf("\n");
         quadrupole_ = mints->so_quadrupole();
     } else {
-
+        outfile->Printf("\n");
+        outfile->Printf("    Using hermitized squared-dipole integrals for DSE");
+        outfile->Printf("\n");
         // do not use integrals; compute as mu_pr * mu_rq
-        auto square_dipole = [](const std::shared_ptr<Matrix>& d1, const std::shared_ptr<Matrix>& d2) {
+        auto square_dipole = [&mints](const std::shared_ptr<Matrix>& d1, const std::shared_ptr<Matrix>& d2) {
             std::shared_ptr<Matrix> result(new Matrix(d1->nrow(),d2->ncol()));
-            result->gemm(false,false,1.0,d1,d2,1.0);
+
+            // obtain S^-1
+            auto S_inv = mints->so_overlap()->clone();
+            S_inv->invert();
+
+            // result = d1 @ S^-1 @ d2
+            result = linalg::triplet(d1, S_inv, d2, false, false, false);
+
+            // make dipole squared sign consistent with quadrupole
+            double factor = -1.0;
+            result->scale(factor);
+
+            // make d1!=d2 product matrix hermitian; if d1==d1 it's already hermitian
+            result->hermitivitize();
+
             return result;
         };
 
